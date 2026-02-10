@@ -87,6 +87,22 @@ class UserRepository {
             data: { status }
         });
     }
+
+    async findOldest() {
+        return await prisma.user.findFirst({
+            orderBy: {
+                createdAt: 'asc'
+            }
+        });
+    }
+
+    async findNewest() {
+        return await prisma.user.findFirst({
+            orderBy: {
+                createdAt: 'desc'
+            }
+        });
+    }
 }
 
 export default new UserRepository();

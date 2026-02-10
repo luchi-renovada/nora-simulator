@@ -42,6 +42,14 @@ class UserService {
         await this.getUserById(id); // Verifica existencia
         return await userRepository.updateStatus(id, status);
     }
+
+    async getOldestUser() {
+        return await userRepository.findOldest();
+    }
+
+    async getNewestUser() {
+        return await userRepository.findNewest();
+    }
 }
 
 export default new UserService();
