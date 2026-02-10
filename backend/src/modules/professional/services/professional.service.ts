@@ -75,6 +75,10 @@ export class ProfessionalService {
             await this.updateProfessionalStatus(professionalId, newStatus);
         }
     }
+
+    async getBestProfessional() {
+        return await professionalRepository.findBestProfessional();
+    }
 }
 
 export default new ProfessionalService();

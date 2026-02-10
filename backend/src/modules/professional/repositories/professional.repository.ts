@@ -143,6 +143,35 @@ export class ProfessionalRepository {
             where: { id }
         });
     }
+
+    async findBestProfessional(): Promise<Professional | null> {
+        // Query Explicación:
+        // 1. Seleccionamos el profesional (p.*)
+        // 2. Hacemos LEFT JOIN con RequestEvent filtrando por 'aceptado' para contar cuántos tiene.
+        // 3. Filtramos con NOT EXISTS aquellos que tengan ALGÚN feedback negativo (workCompleted=false o recommended=false).
+        // 4. Agrupamos por profesional.
+        // 5. Ordenamos por cantidad de eventos aceptados DESC, luego por fecha de registro ASC (más antiguo).
+        // 6. Limitamos a 1.
+
+        const result = await prisma.$queryRaw<Professional[]>`
+            SELECT p.*
+            FROM "Professional" p
+            LEFT JOIN "RequestEvent" re ON p.id = re."professionalId" AND re."eventType" = 'aceptado'
+            WHERE NOT EXISTS (
+                SELECT 1
+                FROM "Request" r
+                JOIN "Feedback" f ON r.id = f."requestId"
+                WHERE r."professionalId" = p.id
+                AND (f."workCompleted" = false OR f."recommended" = false)
+            )
+            GROUP BY p.id
+            ORDER BY COUNT(re.id) DESC, p."createdAt" ASC
+            LIMIT 1;
+        `;
+
+        // Prisma devuelve un array en raw queries
+        return result[0] || null;
+    }
 }
 
 export default new ProfessionalRepository();
