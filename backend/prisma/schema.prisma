@@ -1,0 +1,187 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ========================
+// UBICACIÓN (MODELO ÚNICO MULTINIVEL)
+// ========================
+model Location {
+  id        String     @id @default(cuid())
+  name      String
+  type      String     // country | region | zone
+  parentId  String?
+  parent    Location?  @relation("LocationHierarchy", fields: [parentId], references: [id])
+  children  Location[] @relation("LocationHierarchy")
+  active    Boolean    @default(true)
+  
+  // Relaciones
+  requests  Request[]
+  professionalLocations ProfessionalLocation[]
+}
+
+// ========================
+// RUBROS / OFICIOS
+// ========================
+model Category {
+  id     String  @id @default(cuid())
+  name   String  @unique
+  active Boolean @default(true)
+
+  // Relaciones
+  professionals Professional[]
+  requests      Request[]
+}
+
+// ========================
+// PROFESIONALES
+// ========================
+model Professional {
+  id               String   @id @default(cuid())
+  firstName        String
+  lastName         String
+  phone            String   @unique
+  status           String   // pendiente | activo | observacion | pausado | suspendido
+  categoryId       String
+  category         Category @relation(fields: [categoryId], references: [id])
+  parsedConfidence String?  // alta | media | baja
+  rawInput         String?
+  createdAt        DateTime @default(now())
+
+  // Relaciones
+  locations     ProfessionalLocation[]
+  requests      Request[]
+  requestEvents RequestEvent[]
+  memberships   Membership[]
+  accessTokens  AccessToken[]
+}
+
+// ========================
+// RELACIÓN PROFESIONAL - ZONAS
+// ========================
+model ProfessionalLocation {
+  professionalId String
+  professional   Professional @relation(fields: [professionalId], references: [id])
+  locationId     String
+  location       Location     @relation(fields: [locationId], references: [id])
+
+  @@id([professionalId, locationId])
+}
+
+// ========================
+// USUARIOS (QUIEN SOLICITA)
+// ========================
+model User {
+  id        String   @id @default(cuid())
+  phone     String   @unique
+  status    String   @default("activo")
+  firstName String?
+  createdAt DateTime @default(now())
+
+  // Relaciones
+  requests Request[]
+}
+
+// ========================
+// PEDIDOS
+// ========================
+model Request {
+  id             String        @id @default(cuid())
+  userId         String
+  user           User          @relation(fields: [userId], references: [id])
+  categoryId     String
+  category       Category      @relation(fields: [categoryId], references: [id])
+  locationId     String
+  location       Location      @relation(fields: [locationId], references: [id])
+  locationSource String        // user | inferred
+  description    String
+  photos         String[]      @default([]) // Array de URLs de fotos
+  status         String        // creado | asignado | aceptado | sin_respuesta | finalizado | no_cumplido
+  professionalId String?
+  professional   Professional? @relation(fields: [professionalId], references: [id])
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+
+  // Relaciones
+  requestEvents RequestEvent[]
+  feedback      Feedback?
+}
+
+// ========================
+// EVENTOS DE PEDIDO (REPUTACIÓN REAL)
+// ========================
+model RequestEvent {
+  id             String       @id @default(cuid())
+  requestId      String
+  request        Request      @relation(fields: [requestId], references: [id])
+  professionalId String
+  professional   Professional @relation(fields: [professionalId], references: [id])
+  eventType      String       // asignado | aceptado | rechazado | sin_respuesta | finalizado | no_cumplido
+  createdAt      DateTime     @default(now())
+}
+
+// ========================
+// FEEDBACK DEL USUARIO
+// ========================
+model Feedback {
+  id            String   @id @default(cuid())
+  requestId     String   @unique
+  request       Request  @relation(fields: [requestId], references: [id])
+  workCompleted Boolean  // ¿El trabajo se realizó?
+  recommended   Boolean  // ¿Volverías a llamar al profesional?
+  comment       String?
+  createdAt     DateTime @default(now())
+}
+
+// ========================
+// MEMBRESÍAS
+// ========================
+model Membership {
+  id             String       @id @default(cuid())
+  professionalId String
+  professional   Professional @relation(fields: [professionalId], references: [id])
+  status         String       // activa | inactiva
+  startedAt      DateTime
+  expiresAt      DateTime
+}
+
+// ========================
+// ACCESO AL PANEL (SIN PASSWORDS)
+// ========================
+model AccessToken {
+  id             String       @id @default(cuid())
+  professionalId String
+  professional   Professional @relation(fields: [professionalId], references: [id])
+  token          String       @unique
+  expiresAt      DateTime
+  usedAt         DateTime?
+}
+
+// ========================
+// ESTADO DEL BOT (STATE MACHINE)
+// ========================
+model BotSession {
+  id        String   @id @default(cuid())
+  phone     String   @unique
+  role      String   // USER | PROFESSIONAL
+  flow      String   // REGISTER | REQUEST | IDLE
+  step      String   // Nombre del paso actual (ej: ASK_NAME)
+  data      String?  // JSON stringified con datos temporales (nombre, zona parcial, etc)
+  updatedAt DateTime @updatedAt
+}
+
+// ========================
+// ADMINISTRADORES DEL PANEL
+// ========================
+model Admin {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  password  String   // Hashed
+  name      String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
