@@ -27,6 +27,6 @@ NORA no es un marketplace. Es un sistema de recomendación única y confiable qu
 
 ✅ Proyecto inicializado
 ✅ Backend base configurado
-⏳ Modelos de datos pendientes
+✅ Modelos de datos configurado
 ⏳ Lógica de negocio pendiente
 ⏳ Integración WhatsApp pendiente
